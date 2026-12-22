@@ -1,9 +1,9 @@
 # Findings in the wild
 
-Eight of the one hundred `codehound` rules were distilled from a bug
+Eight of the 104 `codehound` rules were distilled from a bug
 found in a real, widely-used open-source project, with the fix submitted
 as a pull request. The rest (CH007-CH009, CH012-CH050, CH052-CH057,
-CH059-CH066, CH069-CH075, CH078-CH083, CH086-CH090, CH092-CH100) are
+CH059-CH066, CH069-CH075, CH078-CH083, CH086-CH090, CH092-CH104) are
 hardening rules verified through real false positives against a
 ~29-framework validation corpus instead of a found-and-merged bug - see
 "Notes on precision" below for why, and what that absence itself says.

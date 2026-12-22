@@ -1,0 +1,21 @@
+name: New check
+description: Suggest a bug pattern to catch
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: bad
+    attributes:
+      label: Buggy code
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What goes wrong, and what should it be instead?
+    validations:
+      required: true
+  - type: input
+    id: real
+    attributes:
+      label: Link to a real case, if you have one

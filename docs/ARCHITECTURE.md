@@ -35,6 +35,8 @@ src/codehound/
 │                    #   sequential + parallel scan orchestration
 ├── cli.py           # `scan` / `list`, text|json|csv|sarif output, exit codes
 ├── config.py        # [tool.codehound] in pyproject.toml (select/exclude/paths)
+├── sync_clients.py   # traces SDK clients to where they're created (CH001)
+├── baseline.py       # --baseline / --write-baseline
 ├── fixes.py          # --fix: CH017, and CH004 only inside async def
 ├── sarif.py         # SARIF 2.1.0 serialization for GitHub Code Scanning
 ├── terminal.py      # colored text output (TTY-aware, respects NO_COLOR)
@@ -177,7 +179,7 @@ does a single pass and records `id(child) -> parent`:
 ```python
 def build_parents(tree):
     parents = {}
-    for parent in ast.walk(tree):
+    for parent in walk(tree):
         for child in ast.iter_child_nodes(parent):
             parents[id(child)] = parent
     return parents
@@ -219,6 +221,33 @@ of by node identity or naive `(type, value)` pairs.
    itself and calls `scan_files` exactly once for the whole invocation -
    not once per root - so a pre-commit call with many individual file
    arguments doesn't spin up a separate process pool per file.
+
+## One walk per file
+
+Almost every check starts by visiting the whole module. `core.walk(tree)`
+returns `list(ast.walk(tree))` and keeps it on the tree, so the traversal
+happens once rather than once per check. Use it for the module, and plain
+`ast.walk` for a smaller subtree.
+
+## Following SDK clients
+
+`client.chat.completions.create()` looks the same on a synchronous and an
+asynchronous client, so CH001 asks `sync_clients.SyncClients` where `client`
+came from. It resolves imports and aliases, then looks up every assignment
+to the name in the innermost scope that binds it (or every `self.<name>`
+in the class). It answers only if all of them create the same known
+synchronous client. A parameter, a conditional expression or a wrapper
+function makes the answer "don't know", and nothing is reported.
+
+The method lists in that file hold only calls that do network I/O before
+returning: ones that are coroutines on the SDK's async client.
+
+## Baselines
+
+`baseline.py` identifies a finding by file, check code and the text of its
+source line, with a count for identical ones. Line numbers and messages
+are left out because both change without the bug changing. Paths are stored
+relative to the baseline file, so it works from any directory.
 
 ## Inline suppression (`# noqa`)
 
@@ -506,7 +535,8 @@ always did - that's how `pre-commit` invokes a hook (one call, every
 changed file as a separate argument). It exits **non-zero when findings
 exist** (unless `--exit-zero`), so it drops into CI as a gate: `run:
 codehound scan src`. `codehound list` prints the rule catalog from the
-registry — the single source of truth.
+registry — the single source of truth. `codehound explain <check>` prints
+a check module's docstring.
 
 Three integration points ship at the repo root, each a thin wrapper around
 this same CLI - none of them duplicate its logic:
@@ -529,6 +559,7 @@ To add a rule:
 1. Create `checks/my_rule.py` with a `Check` subclass and a `run` method.
 2. Add it to `ALL_CHECKS` in `checks/__init__.py`.
 3. Add paired tests (flagged / not-flagged) to `tests/test_checks.py`.
+4. Add a row to `docs/CHECKS.md`.
 
 No other wiring — the CLI, selection, and output handle it automatically.
 

@@ -1,0 +1,32 @@
+name: False positive
+description: codehound flagged code that is correct
+labels: ["bug"]
+body:
+  - type: input
+    id: check
+    attributes:
+      label: Check
+      placeholder: CH001
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code that was flagged
+      description: The smallest example that still shows it.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it correct?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: codehound version
+      description: Output of `codehound --version`
+    validations:
+      required: true
