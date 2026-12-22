@@ -6,6 +6,12 @@ coroutine, task and the agent loop itself stalls for the duration of the call.
 The fix is the async equivalent (``await asyncio.sleep``, ``httpx.AsyncClient``,
 ``loop.run_in_executor`` ...).
 
+The same goes for a synchronous SDK client: ``client.chat.completions.create()``
+on an ``openai.OpenAI`` holds up every other request the server is handling
+until the model has answered. Those calls look identical to the async ones, so
+they're only flagged when this file shows the client being created as a
+synchronous one (see ``sync_clients.py`` for the supported SDKs).
+
 Real-world: this is exactly the bug fixed in agno's Couchbase vector store,
 where ``time.sleep(1)`` sat inside ``_async_create_collection_and_scope``.
 """
@@ -14,7 +20,14 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, is_awaited, running_async_function
+from codehound.core import (
+    Check,
+    Finding,
+    attr_call_parts,
+    is_awaited,
+    running_async_function,
+)
+from codehound.sync_clients import SyncClients
 
 # (module, attribute) pairs that block the calling thread.
 _BLOCKING_CALLS = {
@@ -42,35 +55,29 @@ class BlockingCallInAsync(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
+        clients: SyncClients | None = None
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            if not isinstance(func, ast.Attribute):
-                continue
-            value = func.value
-            # resolve dotted module prefix (e.g. urllib.request)
-            if isinstance(value, ast.Name):
-                module = value.id
-            elif isinstance(value, ast.Attribute):
-                parts = []
-                cur = value
-                while isinstance(cur, ast.Attribute):
-                    parts.append(cur.attr)
-                    cur = cur.value
-                if isinstance(cur, ast.Name):
-                    parts.append(cur.id)
-                module = ".".join(reversed(parts))
-            else:
-                continue
-            if (module, func.attr) not in _BLOCKING_CALLS:
-                continue
             # An awaited call (e.g. `await client.post(...)`) does not block the
             # event loop, even if the receiver name collides with a sync library.
-            if is_awaited(node, parents):
+            if not isinstance(node, ast.Call) or is_awaited(node, parents):
                 continue
             fn = running_async_function(node, parents)
             if fn is None:
+                continue
+
+            called, fix = None, "the async equivalent"
+            if attr_call_parts(node) in _BLOCKING_CALLS:
+                called = "{}.{}()".format(*attr_call_parts(node))
+            else:
+                clients = clients or SyncClients(tree, parents)
+                origin = clients.origin(node.func)  # `from time import sleep`
+                if origin and tuple(origin.rsplit(".", 1)) in _BLOCKING_CALLS:
+                    called = f"{origin}()"
+                else:
+                    blocking = clients.blocking_call(node)
+                    if blocking:
+                        called, fix = blocking[0], f"`{blocking[1]}`"
+            if called is None:
                 continue
             findings.append(
                 Finding(
@@ -79,8 +86,8 @@ class BlockingCallInAsync(Check):
                     col=node.col_offset,
                     code=self.code,
                     message=(
-                        f"`{module}.{func.attr}()` blocks the event loop inside "
-                        f"async function `{fn.name}`; use the async equivalent."
+                        f"`{called}` blocks the event loop inside "
+                        f"async function `{fn.name}`; use {fix}."
                     ),
                 )
             )
