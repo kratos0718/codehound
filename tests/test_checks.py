@@ -4541,6 +4541,7 @@ _CREATE = "client.chat.completions.create(model='m', messages=[])"
         # module-level functions
         "import httpx\nasync def f(u):\n    return httpx.get(u)\n",
         "import ollama\nasync def f():\n    return ollama.chat(model='m')\n",
+        "import ollama\nasync def f():\n    return ollama.chat(model='m', stream=False)\n",
         "from time import sleep\nasync def f():\n    sleep(1)\n",
     ],
 )
@@ -4576,6 +4577,8 @@ def test_ch001_flags_sync_sdk_call(code):
         # methods that don't do I/O, or only when iterated
         "from openai import OpenAI\nclient = OpenAI()\nasync def f():\n"
         "    client.with_options(timeout=1)\n    client.models.list()\n",
+        "import ollama\nasync def f():\n    return ollama.chat(model='m', stream=True)\n",
+        "import ollama\nclient = ollama.Client()\nasync def f(**kw):\n    return client.chat(**kw)\n",
         "import httpx\nasync def f(httpx):\n    httpx.get('u')\n",
     ],
 )

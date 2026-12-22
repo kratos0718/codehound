@@ -153,6 +153,16 @@ def _is_none(value: ast.expr | None) -> bool:
     return isinstance(value, ast.Constant) and value.value is None
 
 
+def _is_lazy_stream(name: str, call: ast.Call) -> bool:
+    """Does ``call`` only return a generator? With ``stream=True`` ollama sends
+    the request on the first iteration; the other SDKs send it right away."""
+    return name.startswith("ollama.") and any(
+        kw.arg in ("stream", None)  # None is `**kwargs`
+        and not (isinstance(kw.value, ast.Constant) and kw.value.value is False)
+        for kw in call.keywords
+    )
+
+
 def _own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
     """Nodes that run in ``scope`` itself, not in a function or class nested in it."""
     stack = list(ast.iter_child_nodes(scope))
@@ -205,7 +215,7 @@ class SyncClients:
         root, attrs = _dotted(call.func)
 
         origin = self.origin(call.func)
-        if origin in _FUNCTIONS:
+        if origin in _FUNCTIONS and not _is_lazy_stream(origin, call):
             return f"{origin}()", _FUNCTIONS[origin]
 
         if isinstance(root, ast.Call):  # OpenAI().chat.completions.create()
@@ -217,6 +227,8 @@ class SyncClients:
         else:
             return None
         if client is None or ".".join(attrs) not in client.methods:
+            return None
+        if _is_lazy_stream(client.name, call):
             return None
         return f"{client.name}().{'.'.join(attrs)}()", client.replacement
 

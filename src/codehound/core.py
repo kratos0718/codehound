@@ -340,10 +340,15 @@ def _scan_file_worker(args: tuple[str, list[Check]]) -> tuple[list[Finding], str
         source, _, tree = read_and_parse(path)
     except UNSCANNABLE as exc:
         return [], f"{type(exc).__name__}: {exc}"
-    parents = build_parents(tree)
     findings: list[Finding] = []
-    for check in checks:
-        findings.extend(check.run(tree, parents, path))
+    try:
+        parents = build_parents(tree)
+        for check in checks:
+            findings.extend(check.run(tree, parents, path))
+    finally:
+        # The list holds the tree itself. Without this the cycle keeps every
+        # scanned tree in memory until the garbage collector gets to it.
+        vars(tree).pop("_codehound_nodes", None)
     noqa_lines = _parse_noqa_lines(source)
     if noqa_lines:
         findings = [f for f in findings if not _is_suppressed(f, noqa_lines)]

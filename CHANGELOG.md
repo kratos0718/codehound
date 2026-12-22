@@ -11,7 +11,7 @@
 
 ### Changed
 
-- Scanning takes about a sixth of the CPU time (400 litellm files: 15.9s to 2.5s). The syntax tree is walked once per file instead of once per check.
+- Scanning takes about a fifth of the CPU time it did in 1.16.0 (400 litellm files on Python 3.12: 14.9s to 2.6s). The syntax tree is walked once per file instead of once per check.
 - A path that doesn't exist exits with 2. It used to report 0 issues.
 - Files that can't be read or parsed are listed on stderr. They used to count as clean, or crash the run.
 - The GitHub Action scans with Python 3.14, so it can parse newer syntax.

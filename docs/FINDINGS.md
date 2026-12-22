@@ -43,6 +43,23 @@ it and why.
 | CH011 `lru-cache-on-method` | llama_index | 40k+ | **Found by codehound itself:** `VectaraIndex._get_corpus_key` is `@lru_cache(maxsize=None)` on the class - every index that calls it (insert/query/delete/update all do) leaks forever, which also means `VectaraIndex.__del__` (written specifically to close `self._session`) never runs, so the HTTP session leaks too | PR [run-llama/llama_index#23089](https://github.com/run-llama/llama_index/pull/23089) (open) — same per-instance-caching fix; regression test constructs an index with dummy credentials, calls the cached method, drops the reference, and asserts collection - verified to fail pre-fix and pass post-fix |
 | CH011 `lru-cache-on-method` | litellm | 30k+ | **Found by codehound itself:** `Router._cached_get_model_group_info` is `@lru_cache` on the class - every `Router` that's served a request through it (`set_response_headers` calls it on every one) leaks forever. Proved this is a real, independent bug and not a "you forgot to clean up" issue: the leak survives even after correctly calling `Router.discard()`, the class's own documented cleanup method | PR [BerriAI/litellm#41582](https://github.com/BerriAI/litellm/pull/41582) (open) — same per-instance-caching fix, matching a sibling method (`cached_deployment_model_info`) that already used the correct pattern; regression test constructs a Router, calls the cached method, calls `discard()`, drops the reference, and asserts collection - verified to fail pre-fix and pass post-fix; as a side effect also fixes `cache_clear()` bleeding across every Router in the process instead of just the one being invalidated |
 
+## CH001 and SDK clients (1.18.0)
+
+Running the extended CH001 over 13 projects, example folders included,
+changed two results:
+
+- **Fixed false positive, gpt-researcher:** `modelslab_image_generator.py`
+  passes `lambda: requests.post(...)` to another thread. That is the fix
+  CH001 recommends, but the check looked straight through the lambda.
+- **New hit, awesome-llm-apps:** `mixture-of-agents.py` calls a synchronous
+  `Together` client inside an `async def`. The match is correct, but the
+  impact is negligible: it's a Streamlit script, and its parallel requests
+  have already finished by then.
+
+While building it, `ollama.chat(stream=True)` turned out to return a
+generator without sending anything, so streaming calls to ollama aren't
+flagged. The other SDKs send the request before returning the stream.
+
 ## Notes on precision
 
 `codehound` is deliberately conservative. While building it, several AST
