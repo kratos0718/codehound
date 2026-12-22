@@ -8,7 +8,7 @@ import warnings
 
 import pytest
 
-from codehound.checks import get_checks
+from codehound.checks import ALL_CHECKS, get_checks
 from codehound.cli import main
 from codehound.core import _MIN_FILES_FOR_PARALLEL, scan_file, scan_files
 
@@ -112,3 +112,63 @@ def test_fix_only_touches_selected_checks(tmp_path):
     assert path.read_text() == "from collections import Mapping\n"
     main(["scan", str(path), "--fix", "--select", "CH017"])
     assert path.read_text() == "from collections.abc import Mapping\n"
+
+
+def _scan(*args) -> int:
+    return main(["scan", *map(str, args), "--select", "CH002", "--format", "json"])
+
+
+def test_baseline_hides_known_findings_and_reports_new_ones(tmp_path, capsys):
+    mod, base = tmp_path / "mod.py", tmp_path / "baseline.json"
+    mod.write_text(BUG)
+    assert _scan(tmp_path, "--write-baseline", base) == 0
+    assert _scan(tmp_path, "--baseline", base) == 0
+
+    # Shifting the line doesn't bring it back.
+    mod.write_text("import os\n\n\n" + BUG)
+    assert _scan(tmp_path, "--baseline", base) == 0
+
+    # A second, identical bug is new.
+    mod.write_text(BUG + BUG)
+    capsys.readouterr()
+    assert _scan(tmp_path, "--baseline", base) == 1
+    assert len(json.loads(capsys.readouterr().out)) == 1
+
+    # So is the same line in another file.
+    mod.write_text(BUG)
+    (tmp_path / "other.py").write_text(BUG)
+    assert _scan(tmp_path, "--baseline", base) == 1
+
+
+def test_baseline_works_from_another_directory(tmp_path, monkeypatch):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "mod.py").write_text(BUG)
+    monkeypatch.chdir(tmp_path)
+    assert _scan("src", "--write-baseline", "baseline.json") == 0
+    assert '"path": "src/mod.py"' in (tmp_path / "baseline.json").read_text()
+    monkeypatch.chdir(src)
+    assert _scan(".", "--baseline", "../baseline.json") == 0
+
+
+@pytest.mark.parametrize("content", [None, "not json", "[]", '{"version": 99, "findings": []}'])
+def test_unusable_baseline_is_an_error(tmp_path, capsys, content):
+    base = tmp_path / "baseline.json"
+    if content is not None:
+        base.write_text(content)
+    (tmp_path / "mod.py").write_text("x = 1\n")
+    assert _scan(tmp_path, "--baseline", base) == 2
+    assert "Can't use baseline" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("cls", ALL_CHECKS, ids=lambda cls: cls.code)
+def test_every_check_can_be_explained(cls, capsys):
+    assert main(["explain", cls.code.lower()]) == 0
+    out = capsys.readouterr().out
+    assert cls.name in out
+    assert len(out) > 200
+
+
+def test_explain_accepts_a_name_and_rejects_unknown_checks(capsys):
+    assert main(["explain", "blocking-call-in-async"]) == 0
+    assert main(["explain", "CH999"]) == 2

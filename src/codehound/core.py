@@ -244,6 +244,12 @@ def literal_value(node: ast.expr):
 _NOQA_RE = re.compile(r"#\s*noqa\b(?::\s*(?P<codes>[A-Za-z0-9_, ]+))?", re.IGNORECASE)
 
 
+def split_lines(source: str) -> list[str]:
+    """Split where Python ends a line. ``str.splitlines()`` also splits on form
+    feeds and a few others, which would shift every line number after one."""
+    return re.split(r"\r\n|\r|\n", source)
+
+
 def _parse_noqa_lines(source: str) -> dict[int, set[str] | None]:
     """Map 1-indexed line number -> suppressed codes, or ``None`` for a bare
     ``# noqa`` that suppresses every finding on that line.
@@ -257,9 +263,7 @@ def _parse_noqa_lines(source: str) -> dict[int, set[str] | None]:
     findings side by side on the same line.
     """
     suppressed: dict[int, set[str] | None] = {}
-    # Not str.splitlines(): that also splits on form feeds and other characters
-    # Python doesn't treat as line ends, which would shift every line after one.
-    for lineno, line in enumerate(re.split(r"\r\n|\r|\n", source), start=1):
+    for lineno, line in enumerate(split_lines(source), start=1):
         match = _NOQA_RE.search(line)
         if match is None:
             continue

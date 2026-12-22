@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import sys
 
 from codehound import __version__
+from codehound.baseline import new_findings, write_baseline
 from codehound.checks import ALL_CHECKS, get_checks
 from codehound.config import load_config
 from codehound.core import (
@@ -79,6 +81,23 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     skipped: list[tuple[str, str]] = []
     findings = scan_files(all_files, checks, skipped=skipped)
 
+    if args.write_baseline:
+        try:
+            write_baseline(args.write_baseline, findings)
+        except OSError as exc:
+            print(f"Can't write baseline: {exc}", file=sys.stderr)
+            return 2
+        print(f"Recorded {len(findings)} issue(s) in {args.write_baseline}.", file=sys.stderr)
+        findings = []
+    elif args.baseline:
+        try:
+            fresh = new_findings(args.baseline, findings)
+        except (OSError, ValueError) as exc:
+            print(f"Can't use baseline {args.baseline}: {exc}", file=sys.stderr)
+            return 2
+        print(f"Hid {len(findings) - len(fresh)} issue(s) in the baseline.", file=sys.stderr)
+        findings = fresh
+
     if args.format == "json":
         print(json.dumps([f.as_dict() for f in findings], indent=2))
     elif args.format == "csv":
@@ -107,6 +126,17 @@ def _cmd_list(_args: argparse.Namespace) -> int:
     for cls in ALL_CHECKS:
         print(f"{cls.code}  {cls.name}\n      {cls.description}")
     return 0
+
+
+def _cmd_explain(args: argparse.Namespace) -> int:
+    wanted = args.check.lower()
+    for cls in ALL_CHECKS:
+        if wanted in (cls.code.lower(), cls.name):
+            text = inspect.getdoc(sys.modules[cls.__module__]).removeprefix(f"{cls.code} - ")
+            print(f"{cls.code}  {cls.name}\n\n{text}")
+            return 0
+    print(f"Unknown check: {args.check} (see `codehound list`)", file=sys.stderr)
+    return 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -165,10 +195,25 @@ def build_parser() -> argparse.ArgumentParser:
             "and CH004 only inside async functions - see docs/ARCHITECTURE.md)"
         ),
     )
+    baseline = scan.add_mutually_exclusive_group()
+    baseline.add_argument(
+        "--baseline",
+        metavar="FILE",
+        help="only report issues that aren't recorded in FILE",
+    )
+    baseline.add_argument(
+        "--write-baseline",
+        metavar="FILE",
+        help="record the current issues in FILE and exit 0",
+    )
     scan.set_defaults(func=_cmd_scan)
 
     listp = sub.add_parser("list", help="list available checks")
     listp.set_defaults(func=_cmd_list)
+
+    explain = sub.add_parser("explain", help="explain what a check looks for and why")
+    explain.add_argument("check", help="a check's code or name, e.g. CH001")
+    explain.set_defaults(func=_cmd_explain)
 
     return parser
 
