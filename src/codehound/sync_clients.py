@@ -123,6 +123,7 @@ _CLIENTS = {
             frozenset({"crawl", "extract", "get_search_context", "map", "qna_search", "search"}),
         ),
         SyncClient("httpx.Client", "httpx.AsyncClient", _HTTP | {"send"}),
+        SyncClient("httpx2.Client", "httpx2.AsyncClient", _HTTP | {"send"}),
         SyncClient("requests.Session", "httpx.AsyncClient", _HTTP | {"send"}),
         SyncClient("requests.session", "httpx.AsyncClient", _HTTP | {"send"}),
     )
@@ -131,6 +132,7 @@ _CLIENTS = {
 # Module-level functions that block, by the full name they're imported from.
 _FUNCTIONS = {
     **{f"httpx.{m}": "httpx.AsyncClient" for m in _HTTP},
+    **{f"httpx2.{m}": "httpx2.AsyncClient" for m in _HTTP},
     **{f"ollama.{m}": "ollama.AsyncClient" for m in _OLLAMA},
 }
 
