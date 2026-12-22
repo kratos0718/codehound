@@ -22,15 +22,16 @@ identifiers:
     description: Version DOI for release v1.0.2
 abstract: >-
   codehound is a zero-dependency static analyzer built on
-  Python's standard-library ast module. It detects six
-  classes of correctness and async-safety defect that recur
-  in production Python AI/ML codebases: event-loop-blocking
+  Python's standard-library ast module. It ships 104 checks
+  for correctness, resource-management and async-safety
+  defects. The original six, used in the accompanying
+  empirical study, cover event-loop-blocking
   calls inside async functions, mutable default arguments,
   deprecated datetime.utcnow(), deprecated
   get_event_loop(), unclosed file handles, and
   fire-and-forget tasks eligible for garbage collection
-  mid-run. Each rule is distilled from a defect found and
-  fixed in a widely-used open-source AI/ML framework.
+  mid-run. Those six were distilled from defects found and
+  fixed in widely-used open-source AI/ML frameworks.
 keywords:
   - static analysis
   - abstract syntax tree
@@ -41,4 +42,4 @@ keywords:
   - mining software repositories
   - empirical software engineering
 license: MIT
-version: 1.0.3
+version: 1.18.0

@@ -1094,6 +1094,10 @@ def test_ch017_ignores_correct_abc_import():
     assert _run(code, ["CH017"]) == []
 
 
+def test_ch017_ignores_a_projects_own_collections_module():
+    assert len(_run("from .collections import Mapping\n", ["CH017"])) == 0
+
+
 def test_ch017_ignores_non_abc_collections_members():
     code = "from collections import OrderedDict, defaultdict, deque, namedtuple, Counter\n"
     assert _run(code, ["CH017"]) == []

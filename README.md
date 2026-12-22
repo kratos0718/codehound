@@ -88,7 +88,7 @@ And a difference in kind, not just coverage: every check here is checked against
 pip install codehound
 ```
 
-Zero dependencies — it's ~5,900 lines on top of the standard-library `ast` module, so this installs instantly and runs fully offline, no API key or network call involved.
+Zero dependencies — it's ~11,000 lines on top of the standard-library `ast` module, so this installs instantly and runs fully offline, no API key or network call involved.
 
 <details>
 <summary>From a clone instead (for development)</summary>
@@ -137,6 +137,8 @@ codehound list
 - run: codehound scan src   # fails the build on a regression
 ```
 
+A path that doesn't exist exits with status 2. A `.py` file that can't be read or parsed is listed on stderr as skipped. Run `codehound` on a Python at least as new as the syntax in the code you're scanning.
+
 A finding you've reviewed and want to keep suppresses the same way flake8/ruff findings do - a trailing `# noqa` (everything on that line) or `# noqa: CH001` (just that code):
 
 ```python
@@ -160,8 +162,10 @@ Requires Python 3.11+ to load (uses the standard-library `tomllib`) - on 3.9/3.1
 
 Only two checks ship an autofix, and deliberately so - every other check either needs a judgment call (is this "leak" actually intentional?) or an import that may or may not already be in scope, and guessing wrong there is worse than just reporting the finding:
 
-- **CH017** - `collections.<ABC>` → `collections.abc.<ABC>`, a pure rename, always safe.
+- **CH017** - `collections.<ABC>` → `collections.abc.<ABC>`, a pure rename. An import that mixes in other names (`from collections import Mapping, deque`) is reported but not rewritten, since `deque` doesn't exist in `collections.abc`. `collections.Mapping` becomes `collections.abc.Mapping`, which on Python 3.12 and older needs something in the program to have imported `collections.abc` (`typing` does, for example).
 - **CH004** - `asyncio.get_event_loop()` → `asyncio.get_running_loop()`, but *only* inside an `async def`. Outside one, `get_running_loop()` raises where `get_event_loop()` wouldn't, so those calls are left as detection-only.
+
+`--fix` respects `--select` and `# noqa`, and keeps the file's encoding and line endings.
 
 ### GitHub Action
 
@@ -181,7 +185,7 @@ Uploads findings to the repo's **Security → Code Scanning** tab via SARIF, in 
 ```yaml
 repos:
   - repo: https://github.com/kratos0718/codehound
-    rev: v1.12.1
+    rev: v1.18.0
     hooks:
       - id: codehound
 ```
@@ -587,7 +591,7 @@ Every check has paired tests: the buggy pattern *is* flagged, and the idiomatic 
 - [x] `[tool.codehound]` project config in `pyproject.toml` (`select`,
       `exclude`, `paths` — Python 3.11+ to load, every flag still works
       without it on 3.9/3.10)
-- [x] `--fix` — CH017 always, CH004 only inside `async def` (CH002/CH003
+- [x] `--fix` — CH017, and CH004 only inside `async def` (CH002/CH003
       turned out to need judgment calls or import-injection this tool
       won't guess at, so they stay detection-only; see docs/ARCHITECTURE.md)
 - [x] Parallelize scanning across files for large codebases — a full

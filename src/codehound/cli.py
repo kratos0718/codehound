@@ -3,39 +3,40 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import json
+import os
 import sys
 
 from codehound import __version__
 from codehound.checks import ALL_CHECKS, get_checks
 from codehound.config import load_config
-from codehound.core import DEFAULT_SKIP_DIRS, build_parents, iter_python_files, scan_files
+from codehound.core import (
+    DEFAULT_SKIP_DIRS,
+    UNSCANNABLE,
+    build_parents,
+    iter_python_files,
+    read_and_parse,
+    scan_files,
+)
 from codehound.fixes import fix_source
 from codehound.sarif import to_sarif
 from codehound.terminal import format_findings_text, format_summary
 
 
-def _apply_fixes(paths: list[str], skip_dirs: frozenset) -> tuple[int, int]:
-    """Rewrite every fixable finding in place. Returns ``(files_changed, edit_count)``."""
+def _apply_fixes(paths: list[str], skip_dirs: frozenset, codes: set[str]) -> tuple[int, int]:
+    """Rewrite every fixable finding of ``codes`` in place. Returns ``(files_changed, edit_count)``."""
     files_changed = 0
     total_edits = 0
     for root in paths:
         for path in iter_python_files(root, skip_dirs):
             try:
-                with open(path, encoding="utf-8") as fh:
-                    source = fh.read()
-            except (OSError, UnicodeDecodeError):
-                continue
-            try:
-                tree = ast.parse(source, filename=path)
-            except SyntaxError:
-                continue
-            parents = build_parents(tree)
-            new_source, count = fix_source(source, tree, parents)
+                source, encoding, tree = read_and_parse(path)
+            except UNSCANNABLE:
+                continue  # the scan that follows reports these
+            new_source, count = fix_source(source, tree, build_parents(tree), codes)
             if count:
-                with open(path, "w", encoding="utf-8") as fh:
-                    fh.write(new_source)
+                with open(path, "wb") as fh:
+                    fh.write(new_source.encode(encoding))
                 files_changed += 1
                 total_edits += count
     return files_changed, total_edits
@@ -52,6 +53,11 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         return 2
 
     paths = args.paths or config.paths or ["."]
+    missing = [p for p in paths if not os.path.exists(p)]
+    if missing:
+        # Reporting "0 issues" for a mistyped path would keep a CI job green forever.
+        print(f"No such file or directory: {', '.join(missing)}", file=sys.stderr)
+        return 2
 
     skip = set(DEFAULT_SKIP_DIRS)
     if args.include_tests:
@@ -61,14 +67,17 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         skip |= {e.strip() for e in args.exclude.split(",") if e.strip()}
 
     if args.fix:
-        files_changed, edit_count = _apply_fixes(paths, frozenset(skip))
+        files_changed, edit_count = _apply_fixes(
+            paths, frozenset(skip), {c.code for c in checks}
+        )
         if edit_count:
             print(f"Fixed {edit_count} issue(s) in {files_changed} file(s).", file=sys.stderr)
 
     all_files: list[str] = []
     for path in paths:
         all_files.extend(iter_python_files(path, frozenset(skip)))
-    findings = scan_files(all_files, checks)
+    skipped: list[tuple[str, str]] = []
+    findings = scan_files(all_files, checks, skipped=skipped)
 
     if args.format == "json":
         print(json.dumps([f.as_dict() for f in findings], indent=2))
@@ -83,6 +92,11 @@ def _cmd_scan(args: argparse.Namespace) -> int:
         for line in format_findings_text(findings):
             print(line)
         print(f"\n{format_summary(findings)}", file=sys.stderr)
+
+    if skipped:
+        print(f"Skipped {len(skipped)} file(s) that could not be parsed:", file=sys.stderr)
+        for path, reason in skipped:
+            print(f"  {path}: {reason}", file=sys.stderr)
 
     if findings and not args.exit_zero:
         return 1

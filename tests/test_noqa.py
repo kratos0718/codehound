@@ -95,3 +95,9 @@ def test_scan_file_without_noqa_still_flags_normally():
         assert len(findings) == 1
     finally:
         os.unlink(path)
+
+
+def test_parse_noqa_lines_counts_lines_like_python_does():
+    # str.splitlines() also splits on form feeds; ast line numbers don't.
+    assert _parse_noqa_lines("a = 1\n\f\nb = 2  # noqa\n") == {3: None}
+    assert _parse_noqa_lines("a = 1\r\nb = 2  # noqa\r\n") == {2: None}

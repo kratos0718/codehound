@@ -10,6 +10,8 @@ from __future__ import annotations
 import ast
 import os
 import re
+import tokenize
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from typing import Iterator
@@ -226,7 +228,9 @@ def _parse_noqa_lines(source: str) -> dict[int, set[str] | None]:
     findings side by side on the same line.
     """
     suppressed: dict[int, set[str] | None] = {}
-    for lineno, line in enumerate(source.splitlines(), start=1):
+    # Not str.splitlines(): that also splits on form feeds and other characters
+    # Python doesn't treat as line ends, which would shift every line after one.
+    for lineno, line in enumerate(re.split(r"\r\n|\r|\n", source), start=1):
         match = _NOQA_RE.search(line)
         if match is None:
             continue
@@ -239,11 +243,15 @@ def _parse_noqa_lines(source: str) -> dict[int, set[str] | None]:
     return suppressed
 
 
-def _is_suppressed(finding: Finding, noqa_lines: dict[int, set[str] | None]) -> bool:
-    if finding.line not in noqa_lines:
+def _is_line_suppressed(line: int, code: str, noqa_lines: dict[int, set[str] | None]) -> bool:
+    if line not in noqa_lines:
         return False
-    codes = noqa_lines[finding.line]
-    return codes is None or finding.code.upper() in codes
+    codes = noqa_lines[line]
+    return codes is None or code.upper() in codes
+
+
+def _is_suppressed(finding: Finding, noqa_lines: dict[int, set[str] | None]) -> bool:
+    return _is_line_suppressed(finding.line, finding.code, noqa_lines)
 
 
 # --- File discovery and orchestration ---------------------------------------------
@@ -261,16 +269,44 @@ def iter_python_files(root: str, skip_dirs: frozenset = DEFAULT_SKIP_DIRS) -> It
                 yield os.path.join(dirpath, fname)
 
 
-def scan_file(path: str, checks: list[Check]) -> list[Finding]:
-    try:
-        with open(path, encoding="utf-8") as fh:
-            source = fh.read()
-    except (OSError, UnicodeDecodeError):
-        return []
-    try:
+# What `read_and_parse` raises for a file that can't be scanned. ValueError
+# covers undecodable bytes and (before Python 3.12) null bytes, LookupError a
+# coding cookie that names a non-text codec.
+UNSCANNABLE = (OSError, SyntaxError, ValueError, LookupError, RecursionError)
+
+
+def read_and_parse(path: str) -> tuple[str, str, ast.Module]:
+    """Return ``(source, encoding, tree)``, or raise one of ``UNSCANNABLE``.
+
+    Honours a BOM or PEP 263 coding cookie the way Python itself does, and
+    leaves line endings alone so ``--fix`` can write the file back unchanged
+    apart from its edits.
+    """
+    with open(path, "rb") as fh:
+        encoding, _ = tokenize.detect_encoding(fh.readline)
+        fh.seek(0)
+        source = fh.read().decode(encoding)
+    with warnings.catch_warnings():
+        # The scanned code's own SyntaxWarnings aren't codehound's output, and
+        # under `-W error` they would turn a valid file into a parse failure.
+        warnings.simplefilter("ignore")
         tree = ast.parse(source, filename=path)
-    except SyntaxError:
-        return []
+    return source, encoding, tree
+
+
+def scan_file(path: str, checks: list[Check]) -> list[Finding]:
+    """Findings for one file; empty if it can't be read or parsed. Use
+    ``scan_files(..., skipped=[])`` to find out which files those were."""
+    return _scan_file_worker((path, checks))[0]
+
+
+def _scan_file_worker(args: tuple[str, list[Check]]) -> tuple[list[Finding], str | None]:
+    """``(findings, None)``, or ``([], reason)`` if the file was skipped."""
+    path, checks = args
+    try:
+        source, _, tree = read_and_parse(path)
+    except UNSCANNABLE as exc:
+        return [], f"{type(exc).__name__}: {exc}"
     parents = build_parents(tree)
     findings: list[Finding] = []
     for check in checks:
@@ -278,37 +314,40 @@ def scan_file(path: str, checks: list[Check]) -> list[Finding]:
     noqa_lines = _parse_noqa_lines(source)
     if noqa_lines:
         findings = [f for f in findings if not _is_suppressed(f, noqa_lines)]
-    return findings
-
-
-def _scan_file_worker(args: tuple[str, list[Check]]) -> list[Finding]:
-    path, checks = args
-    return scan_file(path, checks)
+    return findings, None
 
 
 def scan_files(
     paths: list[str],
     checks: list[Check],
     workers: int | None = None,
+    skipped: list[tuple[str, str]] | None = None,
 ) -> list[Finding]:
     """Scan an already-expanded list of file paths (no directory walking),
     in parallel across a process pool once there are enough files to make
     that worthwhile - one call, one pool, regardless of how many separate
     root paths a CLI invocation was given.
+
+    Pass a list as ``skipped`` to collect ``(path, reason)`` for every file
+    that couldn't be read or parsed.
     """
     if not paths:
         return []
     if workers is None:
         workers = os.cpu_count() or 1
 
-    findings: list[Finding] = []
+    jobs = [(p, checks) for p in paths]
     if workers <= 1 or len(paths) < _MIN_FILES_FOR_PARALLEL:
-        for path in paths:
-            findings.extend(scan_file(path, checks))
+        results = [_scan_file_worker(job) for job in jobs]
     else:
         with ProcessPoolExecutor(max_workers=workers) as executor:
-            for result in executor.map(_scan_file_worker, [(p, checks) for p in paths]):
-                findings.extend(result)
+            results = list(executor.map(_scan_file_worker, jobs))
+
+    findings: list[Finding] = []
+    for path, (file_findings, reason) in zip(paths, results):
+        findings.extend(file_findings)
+        if reason is not None and skipped is not None:
+            skipped.append((path, reason))
     findings.sort(key=lambda f: (f.path, f.line, f.col, f.code))
     return findings
 

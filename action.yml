@@ -38,7 +38,8 @@ runs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
+        # Files using syntax newer than this can't be parsed, so keep it current.
+        python-version: "3.14"
 
     - name: Install codehound
       shell: bash

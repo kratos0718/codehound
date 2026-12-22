@@ -81,3 +81,33 @@ def test_fixes_ignores_already_qualified_collections_abc():
     new_code, count = _fix(code)
     assert count == 0
     assert new_code is code
+
+
+def test_does_not_fix_import_that_mixes_in_non_abc_names():
+    # deque isn't in collections.abc - renaming the module breaks the import.
+    code = "from collections import Mapping, deque\n"
+    assert _fix(code) == (code, 0)
+
+
+def test_does_not_fix_relative_collections_module():
+    code = "from .collections import Mapping\n"
+    assert _fix(code) == (code, 0)
+
+
+def test_does_not_fix_line_suppressed_by_noqa():
+    code = "from collections import Mapping  # noqa: CH017\n"
+    assert _fix(code) == (code, 0)
+    code = "from collections import Mapping  # noqa: CH001\n"
+    assert _fix(code)[1] == 1
+
+
+def test_edit_count_matches_what_changed_inside_an_f_string():
+    # Python < 3.12 can report wrong positions here, so the fix may not apply -
+    # but then it mustn't be counted.
+    code = (
+        "import asyncio\n"
+        "async def f():\n"
+        '    return f"""a\n  b {asyncio.get_event_loop()}\n"""\n'
+    )
+    new_code, count = _fix(code)
+    assert new_code == (code.replace("get_event_loop", "get_running_loop") if count else code)
