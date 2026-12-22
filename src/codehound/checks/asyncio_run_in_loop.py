@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function
+from codehound.core import Check, Finding, running_async_function
 
 
 class AsyncioRunInRunningLoop(Check):
@@ -43,8 +43,8 @@ class AsyncioRunInRunningLoop(Check):
                 and func.value.id == "asyncio"
             ):
                 continue
-            fn = enclosing_function(node, parents)
-            if not isinstance(fn, ast.AsyncFunctionDef):
+            fn = running_async_function(node, parents)
+            if fn is None:
                 continue
             findings.append(
                 Finding(

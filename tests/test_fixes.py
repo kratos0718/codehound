@@ -111,3 +111,13 @@ def test_edit_count_matches_what_changed_inside_an_f_string():
     )
     new_code, count = _fix(code)
     assert new_code == (code.replace("get_event_loop", "get_running_loop") if count else code)
+
+
+def test_does_not_fix_get_event_loop_in_a_lambda():
+    # The lambda may run in another thread, where get_running_loop() raises.
+    code = (
+        "import asyncio\n"
+        "async def f():\n"
+        "    await asyncio.to_thread(lambda: asyncio.get_event_loop())\n"
+    )
+    assert _fix(code) == (code, 0)

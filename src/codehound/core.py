@@ -119,6 +119,23 @@ def enclosing_function(node: ast.AST, parents: dict):
     return None
 
 
+def running_async_function(node: ast.AST, parents: dict) -> ast.AsyncFunctionDef | None:
+    """The ``async def`` whose body runs ``node`` on the event loop, or None.
+
+    Unlike ``enclosing_function`` this stops at a lambda: its body runs
+    wherever it's called, which for ``run_in_executor(None, lambda: ...)`` is
+    another thread.
+    """
+    cur = parents.get(id(node))
+    while cur is not None:
+        if isinstance(cur, ast.AsyncFunctionDef):
+            return cur
+        if isinstance(cur, (ast.FunctionDef, ast.Lambda)):
+            return None
+        cur = parents.get(id(cur))
+    return None
+
+
 def enclosing_class(node: ast.AST, parents: dict) -> ast.ClassDef | None:
     """Return the nearest enclosing ClassDef, or None.
 

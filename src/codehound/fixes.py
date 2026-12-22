@@ -37,7 +37,7 @@ from __future__ import annotations
 import ast
 from typing import Collection
 
-from codehound.core import _is_line_suppressed, _parse_noqa_lines, enclosing_function
+from codehound.core import _is_line_suppressed, _parse_noqa_lines, running_async_function
 
 FIXABLE_CODES = {"CH004", "CH017"}
 
@@ -112,8 +112,7 @@ def _collect_edits(tree: ast.AST, parents: dict) -> list[Edit]:
             and isinstance(node.func.value, ast.Name)
             and node.func.value.id == "asyncio"
         ):
-            fn = enclosing_function(node, parents)
-            if isinstance(fn, ast.AsyncFunctionDef):
+            if running_async_function(node, parents) is not None:
                 func = node.func
                 edits.append(
                     (func.lineno, func.col_offset, func.end_lineno, func.end_col_offset, "CH004")

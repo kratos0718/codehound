@@ -74,6 +74,25 @@ def test_ch001_ignores_await_asyncio_sleep():
     assert _run(code, ["CH001"]) == []
 
 
+def test_ch001_ignores_blocking_call_in_lambda_handed_to_a_thread():
+    code = (
+        "import asyncio, requests\n"
+        "async def f(url):\n"
+        "    loop = asyncio.get_running_loop()\n"
+        "    return await loop.run_in_executor(None, lambda: requests.get(url))\n"
+    )
+    assert _run(code, ["CH001"]) == []
+
+
+def test_ch008_ignores_asyncio_run_in_lambda_handed_to_a_thread():
+    code = (
+        "import asyncio\n"
+        "async def f(coro):\n"
+        "    await asyncio.to_thread(lambda: asyncio.run(coro()))\n"
+    )
+    assert _run(code, ["CH008"]) == []
+
+
 # --- CH002 mutable-default-argument -----------------------------------------------
 
 
