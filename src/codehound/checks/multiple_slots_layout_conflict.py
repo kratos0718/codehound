@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, literal_value
+from codehound.core import Check, Finding, literal_value, walk
 
 
 def _slot_count(cls: ast.ClassDef) -> int:
@@ -57,9 +57,9 @@ class MultipleSlotsLayoutConflict(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         classes_by_name = {
-            node.name: node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
+            node.name: node for node in walk(tree) if isinstance(node, ast.ClassDef)
         }
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef) or len(cls.bases) < 2:
                 continue
             slotted_bases = []

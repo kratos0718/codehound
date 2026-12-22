@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _ACCESSOR_ATTRS = {"setter", "deleter", "getter"}
 
@@ -66,7 +66,7 @@ class SetterBeforeProperty(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef):
                 continue
             for index, stmt in enumerate(cls.body):

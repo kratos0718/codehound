@@ -30,7 +30,7 @@ import ast
 import re
 import string
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_self_name(node: ast.expr, self_name: str) -> bool:
@@ -128,7 +128,7 @@ class ReprCallsStrRecursion(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         consts = _module_string_constants(tree)
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef):
                 continue
             if not _has_no_bases(cls):

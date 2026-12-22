@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 class MaketransMismatchedLength(Check):
@@ -29,7 +29,7 @@ class MaketransMismatchedLength(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Call) or len(node.args) != 2:
                 continue
             func = node.func

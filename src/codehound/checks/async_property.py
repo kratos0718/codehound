@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_property_decorator(dec: ast.expr) -> bool:
@@ -33,7 +33,7 @@ class AsyncProperty(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.AsyncFunctionDef):
                 continue
             if not any(_is_property_decorator(d) for d in node.decorator_list):

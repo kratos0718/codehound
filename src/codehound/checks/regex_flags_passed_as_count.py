@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _FLAG_NAMES = {
     "IGNORECASE",
@@ -75,7 +75,7 @@ class RegexFlagsPassedAsCount(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             func = node.func

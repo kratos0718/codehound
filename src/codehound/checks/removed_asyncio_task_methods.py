@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _REMOVED_METHODS = {"current_task", "all_tasks"}
 
@@ -29,11 +29,11 @@ class RemovedAsyncioTaskMethods(Check):
         # positives already taught this project.
         task_imported_from_asyncio = any(
             isinstance(n, ast.ImportFrom) and n.module == "asyncio" and any(a.name == "Task" for a in n.names)
-            for n in ast.walk(tree)
+            for n in walk(tree)
         )
 
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             func = node.func

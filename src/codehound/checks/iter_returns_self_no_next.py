@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _returns_self(method: ast.FunctionDef | ast.AsyncFunctionDef, self_name: str) -> ast.Return | None:
@@ -45,7 +45,7 @@ class IterReturnsSelfNoNext(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef) or cls.bases:
                 continue
             iter_method = next(

@@ -26,6 +26,7 @@ from codehound.core import (
     attr_call_parts,
     is_awaited,
     running_async_function,
+    walk,
 )
 from codehound.sync_clients import SyncClients
 
@@ -56,7 +57,7 @@ class BlockingCallInAsync(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         clients: SyncClients | None = None
-        for node in ast.walk(tree):
+        for node in walk(tree):
             # An awaited call (e.g. `await client.post(...)`) does not block the
             # event loop, even if the receiver name collides with a sync library.
             if not isinstance(node, ast.Call) or is_awaited(node, parents):

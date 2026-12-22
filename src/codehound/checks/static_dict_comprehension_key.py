@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _target_names(target: ast.expr) -> set[str]:
@@ -69,7 +69,7 @@ class StaticDictComprehensionKey(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.DictComp):
                 continue
             loop_vars: set[str] = set()

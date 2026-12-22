@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import UNRESOLVED, Check, Finding, literal_value
+from codehound.core import UNRESOLVED, Check, Finding, literal_value, walk
 
 
 class DuplicateSetValue(Check):
@@ -33,7 +33,7 @@ class DuplicateSetValue(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Set):
                 continue
             seen: set = set()

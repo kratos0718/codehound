@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _TOO_BROAD_EXCEPTIONS = {"Exception", "BaseException"}
 _ASSERT_RAISES_METHODS = {"assertRaises", "assertRaisesRegex"}
@@ -63,7 +63,7 @@ class AssertRaisesTooBroad(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.With, ast.AsyncWith)):
                 continue
             for item in node.items:

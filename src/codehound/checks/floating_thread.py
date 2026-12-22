@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function
+from codehound.core import Check, Finding, enclosing_function, walk
 
 
 def _is_thread_call(node: ast.expr) -> bool:
@@ -70,7 +70,7 @@ class FloatingThread(Check):
         findings: list[Finding] = []
 
         # Chained: threading.Thread(...).start() with no assignment at all.
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
                 continue
             call = node.value
@@ -96,7 +96,7 @@ class FloatingThread(Check):
             )
 
         # Assigned: t = threading.Thread(...); ... t.start() ... [no t.join()]
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Assign) or not _is_thread_call(node.value):
                 continue
             if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):

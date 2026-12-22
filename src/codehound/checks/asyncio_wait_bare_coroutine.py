@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _TASK_WRAPPERS = {"create_task", "ensure_future"}
 
@@ -52,7 +52,7 @@ class AsyncioWaitBareCoroutine(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not _is_asyncio_wait_call(node) or not node.args:
                 continue
             container = node.args[0]

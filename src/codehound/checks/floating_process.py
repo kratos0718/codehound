@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function
+from codehound.core import Check, Finding, enclosing_function, walk
 
 
 def _is_process_call(node: ast.expr) -> bool:
@@ -53,7 +53,7 @@ class FloatingProcess(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
 
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
                 continue
             call = node.value
@@ -76,7 +76,7 @@ class FloatingProcess(Check):
                 )
             )
 
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Assign) or not _is_process_call(node.value):
                 continue
             if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):

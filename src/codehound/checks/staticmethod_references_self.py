@@ -67,7 +67,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_class, enclosing_function
+from codehound.core import Check, Finding, enclosing_class, enclosing_function, walk
 
 _SUSPECT_NAMES = {"self", "cls"}
 
@@ -116,7 +116,7 @@ class StaticmethodReferencesSelf(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or not _is_staticmethod(node):
                 continue
             if _class_is_locally_defined(node, parents):

@@ -37,7 +37,7 @@ from __future__ import annotations
 import ast
 from typing import Collection
 
-from codehound.core import _is_line_suppressed, _parse_noqa_lines, running_async_function
+from codehound.core import _is_line_suppressed, _parse_noqa_lines, running_async_function, walk
 
 FIXABLE_CODES = {"CH004", "CH017"}
 
@@ -86,7 +86,7 @@ def _to_offset(line_offsets: list[int], line: int, col: int) -> int:
 def _collect_edits(tree: ast.AST, parents: dict) -> list[Edit]:
     edits: list[Edit] = []
 
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.ImportFrom):
             if (
                 node.module == "collections"

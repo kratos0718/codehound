@@ -93,6 +93,18 @@ class Check:
 # --- AST helpers shared by checks -------------------------------------------------
 
 
+def walk(tree: ast.AST) -> list[ast.AST]:
+    """``list(ast.walk(tree))``, computed once per tree.
+
+    Nearly every check starts by visiting the whole module, and doing the
+    traversal again for each of them was most of a scan's running time.
+    """
+    nodes = getattr(tree, "_codehound_nodes", None)
+    if nodes is None:
+        nodes = tree._codehound_nodes = list(ast.walk(tree))
+    return nodes
+
+
 def build_parents(tree: ast.AST) -> dict:
     """Map ``id(child) -> parent_node`` for the whole tree.
 
@@ -100,7 +112,7 @@ def build_parents(tree: ast.AST) -> dict:
     upward (e.g. "is this call inside a ``with`` statement / an ``async def``?").
     """
     parents: dict = {}
-    for parent in ast.walk(tree):
+    for parent in walk(tree):
         for child in ast.iter_child_nodes(parent):
             parents[id(child)] = parent
     return parents

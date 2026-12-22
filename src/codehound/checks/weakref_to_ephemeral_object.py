@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _GETTER_LIKE = {"get", "pop", "find", "fetch", "load", "read"}
 
@@ -51,7 +51,7 @@ class WeakrefToEphemeralObject(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             kind = _is_weakref_call(node)
             if kind is None:
                 continue

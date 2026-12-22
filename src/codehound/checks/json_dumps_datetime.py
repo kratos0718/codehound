@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, attr_call_parts
+from codehound.core import Check, Finding, attr_call_parts, walk
 
 _DATETIME_FACTORY_ATTRS = {"now", "utcnow", "today", "fromtimestamp", "utcfromtimestamp", "fromisoformat"}
 _DATE_HINTS = ("date", "time")
@@ -47,7 +47,7 @@ class JsonDumpsDatetime(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             func = node.func

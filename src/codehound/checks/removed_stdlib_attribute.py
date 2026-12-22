@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 # (module, attribute) -> (version removed, replacement)
 _REMOVED: dict[tuple[str, str], tuple[str, str]] = {
@@ -30,7 +30,7 @@ _REMOVED: dict[tuple[str, str], tuple[str, str]] = {
 
 def _imported_modules(tree: ast.AST) -> set[str]:
     modules: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 modules.add(alias.asname or alias.name.split(".")[0])
@@ -45,7 +45,7 @@ class RemovedStdlibAttribute(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         imported = _imported_modules(tree)
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Attribute):
                 continue
             if not isinstance(node.value, ast.Name):

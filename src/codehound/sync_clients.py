@@ -12,6 +12,8 @@ from __future__ import annotations
 import ast
 from typing import Iterator, NamedTuple
 
+from codehound.core import walk
+
 _HTTP = frozenset({"get", "options", "head", "post", "put", "patch", "delete", "request"})
 _OPENAI = frozenset(
     {
@@ -182,7 +184,7 @@ class SyncClients:
         self._parents = parents
         self._imports: dict[str, str | None] = {}
         self._scopes: dict[int, dict[str, list[ast.expr | None]]] = {}
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     top = alias.name.split(".")[0]

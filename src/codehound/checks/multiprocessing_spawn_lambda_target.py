@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _UNPICKLABLE_CONTEXTS = {"spawn", "forkserver"}
 _TARGET_KEYWORDS = {"target", "initializer"}
@@ -38,7 +38,7 @@ _TARGET_KEYWORDS = {"target", "initializer"}
 
 def _spawn_context_names(tree: ast.AST) -> set[str]:
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if not isinstance(node, ast.Assign) or len(node.targets) != 1:
             continue
         target = node.targets[0]
@@ -67,7 +67,7 @@ class MultiprocessingSpawnLambdaTarget(Check):
         spawn_names = _spawn_context_names(tree)
         if not spawn_names:
             return findings
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
                 continue
             if not isinstance(node.func.value, ast.Name) or node.func.value.id not in spawn_names:
