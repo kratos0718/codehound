@@ -3,9 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>codehound playground</title>
+<title>codehound playground: find real Python bugs in your browser</title>
 <meta name="description" content="Scan a snippet, a whole GitHub repo, or a local folder for real Python bugs - entirely in your browser, via Pyodide. Nothing is uploaded anywhere.">
 <meta name="author" content="Abhinav Tarigoppula">
+<link rel="canonical" href="https://kratos0718.github.io/codehound/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kratos0718.github.io/codehound/">
+<meta property="og:title" content="codehound: the bugs your reviewers didn't catch">
+<meta property="og:description" content="100 checks for Python bugs that pass code review. Paste a snippet or point it at a GitHub repo, right in your browser.">
+<meta property="og:image" content="https://kratos0718.github.io/codehound/assets/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="codehound flags time.sleep blocking the event loop inside an async function">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
@@ -578,10 +588,10 @@
 <section class="hero">
   <div class="eyebrow"><span class="dot"></span> AST-based static analysis, in your browser</div>
   <h1>The bugs your reviewers <span class="hl">didn't</span> catch.</h1>
-  <p class="lede">codehound hunts subtle correctness and async-safety bugs — the ones that pass code review and only bite in production. Every rule below was distilled from a real bug, found and fixed in a real open-source project. Scan a snippet, a whole GitHub repo, or a local folder further down. Nothing is uploaded: it runs on your machine, in <code>codehound</code>'s own Python, compiled to WebAssembly.</p>
+  <p class="lede">codehound hunts subtle correctness and async-safety bugs — the ones that pass code review and only bite in production. The first checks came from bugs fixed by hand in AI frameworks. The rest were tested against about 29 real projects to weed out false alarms. Scan a snippet, a whole GitHub repo, or a local folder further down. Nothing is uploaded: it runs on your machine, in <code>codehound</code>'s own Python, compiled to WebAssembly.</p>
   <div class="stats reveal">
     <div class="stat"><div class="num">100</div><div class="label">checks</div></div>
-    <div class="stat"><div class="num">8</div><div class="label">merged / open PRs</div></div>
+    <div class="stat"><div class="num">9</div><div class="label">merged fixes</div></div>
     <div class="stat"><div class="num">~29</div><div class="label">frameworks validated on</div></div>
     <div class="stat"><div class="num">0</div><div class="label">runtime dependencies</div></div>
   </div>
@@ -596,14 +606,14 @@
 <section class="section" id="proof">
   <div class="section-head reveal">
     <span class="section-tag">Real bugs, real merges</span>
-    <h2>Every rule exists because of a bug like this</h2>
-    <p>codehound isn't a demo — these are real defects it found in widely-used open-source projects, each fixed with a regression test verified to fail before the fix and pass after it.</p>
+    <h2>Bugs like these got fixed</h2>
+    <p>These are the kinds of bugs codehound looks for, fixed in widely used open-source projects. Each fix was reviewed and merged by the project's maintainers.</p>
   </div>
 
   <div class="proof-grid">
     <div class="proof-card reveal">
       <div class="proof-top">
-        <div class="proof-repo"><img src="https://github.com/agno-agi.png" alt=""> agno <span class="proof-stars">41k★</span></div>
+        <div class="proof-repo"><img src="https://github.com/agno-agi.png" alt=""> agno <span class="proof-stars">43k★</span></div>
         <span class="proof-status merged">Merged</span>
       </div>
       <span class="proof-rule">CH001 · blocking-call-in-async</span>
@@ -613,52 +623,52 @@
 
     <div class="proof-card reveal">
       <div class="proof-top">
-        <div class="proof-repo"><img src="https://github.com/huggingface.png" alt=""> accelerate <span class="proof-stars">9k★</span></div>
-        <span class="proof-status open">PR open</span>
+        <div class="proof-repo"><img src="https://github.com/unslothai.png" alt=""> unsloth <span class="proof-stars">85k★</span></div>
+        <span class="proof-status merged">Merged</span>
       </div>
-      <span class="proof-rule">CH010 · loop-closure-capture</span>
-      <p class="proof-what">In distributed-training parameter sync, a list of callbacks — one per model chunk — each captured <b>model_index by reference</b>. Whichever chunk's callback fired last reported the <i>same, wrong</i> index for every chunk. Used across the PyTorch training ecosystem.</p>
-      <a class="proof-link" href="https://github.com/huggingface/accelerate/pull/4273" target="_blank" rel="noopener">huggingface/accelerate #4273 →</a>
+      <span class="proof-rule">CH001 · blocking-call-in-async</span>
+      <p class="proof-what">While waiting for training to stop, the async <code>load_checkpoint</code> route called <b>time.sleep(0.5)</b> up to 60 times. For up to 30 seconds the server couldn't answer anyone else.</p>
+      <a class="proof-link" href="https://github.com/unslothai/unsloth/pull/6135" target="_blank" rel="noopener">unslothai/unsloth #6135 →</a>
     </div>
 
     <div class="proof-card reveal">
       <div class="proof-top">
-        <div class="proof-repo"><img src="https://github.com/optuna.png" alt=""> optuna <span class="proof-stars">12k★</span></div>
-        <span class="proof-status open">PR open</span>
+        <div class="proof-repo"><img src="https://github.com/weaviate.png" alt=""> weaviate client</div>
+        <span class="proof-status merged">Merged</span>
       </div>
-      <span class="proof-rule">CH011 · lru-cache-on-method</span>
-      <p class="proof-what">Seven node-lookup methods on <b>_FanovaTree</b> were <code>@lru_cache</code>'d directly on the class. Every tree built for a single <code>get_param_importances()</code> call — one per random-forest estimator — stayed reachable through the cache forever, instead of being freed the moment it was done.</p>
-      <a class="proof-link" href="https://github.com/optuna/optuna/pull/6859" target="_blank" rel="noopener">optuna/optuna #6859 →</a>
+      <span class="proof-rule">CH001 · blocking-call-in-async</span>
+      <p class="proof-what">The async client waits for the server to start by retrying. Between tries it used <b>time.sleep(1)</b>, which froze every other task in the program.</p>
+      <a class="proof-link" href="https://github.com/weaviate/weaviate-python-client/pull/2104" target="_blank" rel="noopener">weaviate/weaviate-python-client #2104 →</a>
     </div>
 
     <div class="proof-card reveal">
       <div class="proof-top">
-        <div class="proof-repo"><img src="https://github.com/run-llama.png" alt=""> llama_index <span class="proof-stars">40k★</span></div>
-        <span class="proof-status open">PR open</span>
+        <div class="proof-repo"><img src="https://github.com/mem0ai.png" alt=""> mem0 <span class="proof-stars">70k★</span></div>
+        <span class="proof-status merged">Merged</span>
       </div>
-      <span class="proof-rule">CH011 · lru-cache-on-method</span>
-      <p class="proof-what">Same class-level cache mistake, with a compounding twist: <b>VectaraIndex._get_corpus_key</b>'s leak meant the class's own <code>__del__</code> — written specifically to close its HTTP session — never ran. One bug quietly broke a second, unrelated cleanup path nobody had connected to it.</p>
-      <a class="proof-link" href="https://github.com/run-llama/llama_index/pull/23089" target="_blank" rel="noopener">run-llama/llama_index #23089 →</a>
+      <span class="proof-rule">CH002 · mutable-default-argument</span>
+      <p class="proof-what"><code>messages: List = []</code> gave every call that passed no messages <b>the same list</b>, so one call's messages could show up in the next.</p>
+      <a class="proof-link" href="https://github.com/mem0ai/mem0/pull/5302" target="_blank" rel="noopener">mem0ai/mem0 #5302 →</a>
     </div>
 
     <div class="proof-card reveal">
       <div class="proof-top">
-        <div class="proof-repo"><img src="https://github.com/berriai.png" alt=""> litellm <span class="proof-stars">30k★</span></div>
-        <span class="proof-status open">PR open</span>
+        <div class="proof-repo"><img src="https://github.com/psf.png" alt=""> Black <span class="proof-stars">42k★</span></div>
+        <span class="proof-status merged">Merged</span>
       </div>
-      <span class="proof-rule">CH011 · lru-cache-on-method</span>
-      <p class="proof-what"><b>Router._cached_get_model_group_info</b> leaked every Router that ever served a request — and survived even a correctly-called <code>Router.discard()</code>, the class's own documented cleanup method. Proved it independently by testing all four combinations before trusting the fix.</p>
-      <a class="proof-link" href="https://github.com/BerriAI/litellm/pull/41582" target="_blank" rel="noopener">BerriAI/litellm #41582 →</a>
+      <span class="proof-rule">CH005 · unclosed-file-handle</span>
+      <p class="proof-what">Two grammar parsers opened a file and <b>never closed it</b>. Both now read it inside a <code>with</code> block.</p>
+      <a class="proof-link" href="https://github.com/psf/black/pull/5432" target="_blank" rel="noopener">psf/black #5432 →</a>
     </div>
 
     <div class="proof-card reveal">
       <div class="proof-top">
-        <div class="proof-repo"><img src="https://github.com/agno-agi.png" alt=""> agno <span class="proof-stars">41k★</span></div>
-        <span class="proof-status open">PR open</span>
+        <div class="proof-repo"><img src="https://github.com/agno-agi.png" alt=""> agno <span class="proof-stars">43k★</span></div>
+        <span class="proof-status merged">Merged</span>
       </div>
-      <span class="proof-rule">CH006 · floating-task</span>
-      <p class="proof-what">A fire-and-forget <code>asyncio.create_task()</code> in the tracing exporter's async path — the event loop only holds a <i>weak</i> reference to a task, so with nothing else referencing it, traces could be silently dropped mid-run.</p>
-      <a class="proof-link" href="https://github.com/agno-agi/agno/pull/8183" target="_blank" rel="noopener">agno-agi/agno #8183 →</a>
+      <span class="proof-rule">CH005 · unclosed-file-handle</span>
+      <p class="proof-what"><code>transcribe_audio</code> opened the recording and <b>never closed it</b>, so every transcription left a file open.</p>
+      <a class="proof-link" href="https://github.com/agno-agi/agno/pull/8161" target="_blank" rel="noopener">agno-agi/agno #8161 →</a>
     </div>
   </div>
 
@@ -700,7 +710,7 @@
 
   <div class="mode-panel active" id="mode-snippet">
     <div class="examples" id="examples">
-      <button data-example="loop">Loop closure bug (real find, accelerate)</button>
+      <button data-example="loop">Loop closure bug (from accelerate)</button>
       <button data-example="mutable">Mutable default argument</button>
       <button data-example="contextmanager">Unprotected @contextmanager cleanup</button>
       <button data-example="blank">Blank</button>
@@ -815,7 +825,7 @@ const SKIP_DIR_PARTS = new Set([
 
 const EXAMPLES = {
   loop: `def build_sync_callbacks(model_chunks):
-    """Real bug found in HuggingFace accelerate (PR #4273): each lambda
+    """Based on a loop in HuggingFace accelerate: each lambda
     captures 'model_index' by reference, so every callback reports the
     LAST chunk's index once the loop finishes."""
     callbacks = []
