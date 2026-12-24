@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_bytes_literal(node: ast.expr) -> bool:
@@ -42,7 +42,7 @@ class StrOnBytes(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             if not (isinstance(node.func, ast.Name) and node.func.id == "str"):

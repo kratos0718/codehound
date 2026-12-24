@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import UNRESOLVED, Check, Finding, literal_value
+from codehound.core import UNRESOLVED, Check, Finding, literal_value, walk
 
 
 class DuplicateDictKey(Check):
@@ -38,7 +38,7 @@ class DuplicateDictKey(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Dict):
                 continue
             seen: dict[tuple, ast.expr] = {}

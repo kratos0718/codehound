@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function
+from codehound.core import Check, Finding, enclosing_function, walk
 
 
 def _param_names(func: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
@@ -77,7 +77,7 @@ class AugassignWithoutNonlocal(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not (isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)):
                 continue
             name = node.target.id

@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _STORAGE_METHODS = {"append", "add"}
 
@@ -137,7 +137,7 @@ class LoopClosureCapture(Check):
         findings: list[Finding] = []
         seen: set[int] = set()
 
-        for loop in ast.walk(tree):
+        for loop in walk(tree):
             targets: list[str] = []
             body_nodes: list[ast.AST] = []
             require_storage = False

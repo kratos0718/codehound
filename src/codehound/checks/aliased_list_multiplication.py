@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_mutable_literal(node: ast.expr) -> bool:
@@ -67,7 +67,7 @@ class AliasedListMultiplication(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for func in ast.walk(tree):
+        for func in walk(tree):
             if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)):
                 continue
             body = func.body

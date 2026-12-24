@@ -23,7 +23,7 @@ def _rule(check_cls: type[Check]) -> dict:
         "id": check_cls.code,
         "name": check_cls.name,
         "shortDescription": {"text": check_cls.description},
-        "helpUri": "https://github.com/kratos0718/codehound#the-checks",
+        "helpUri": "https://github.com/kratos0718/codehound/blob/main/docs/CHECKS.md",
         "properties": {"tags": ["correctness", "codehound"]},
     }
 

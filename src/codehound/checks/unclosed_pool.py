@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function, inside_with_statement
+from codehound.core import Check, Finding, enclosing_function, inside_with_statement, walk
 
 _RELEASES = {"close", "terminate"}
 
@@ -101,7 +101,7 @@ class UnclosedPool(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Assign) or not _is_pool_call(node.value):
                 continue
             if inside_with_statement(node, parents):

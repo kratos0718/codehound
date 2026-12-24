@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_os_path_join(node: ast.expr) -> bool:
@@ -40,7 +40,7 @@ class OsPathJoinAbsoluteLiteral(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not _is_os_path_join(node) or len(node.args) < 2:
                 continue
             for arg in node.args[1:]:

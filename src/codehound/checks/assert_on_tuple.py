@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 class AssertOnTuple(Check):
@@ -43,7 +43,7 @@ class AssertOnTuple(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Assert):
                 continue
             if not (isinstance(node.test, ast.Tuple) and len(node.test.elts) > 0):

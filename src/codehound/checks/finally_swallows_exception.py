@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _has_escaping_return(stmts: list[ast.stmt]) -> ast.Return | None:
@@ -118,7 +118,7 @@ class FinallySwallowsException(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Try) or not node.finalbody:
                 continue
             if _fully_absorbs_exceptions(node):

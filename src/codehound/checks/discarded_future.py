@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _EXECUTOR_NAMES = {"ThreadPoolExecutor", "ProcessPoolExecutor"}
 
@@ -41,7 +41,7 @@ def _is_executor_call(node: ast.expr) -> bool:
 
 def _tracked_executor_names(tree: ast.AST) -> set[str]:
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Assign) and _is_executor_call(node.value):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name):
@@ -64,7 +64,7 @@ class DiscardedFuture(Check):
             return []
 
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
                 continue
             call = node.value

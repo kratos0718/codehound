@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _TERMINAL_FUNCS = {"list", "tuple", "set", "sorted", "sum", "max", "min"}
 _ITERATOR_FACTORY_FUNCS = {"map", "filter", "zip"}
@@ -73,7 +73,7 @@ class ReusedExhaustedIterator(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for func in ast.walk(tree):
+        for func in walk(tree):
             if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             for stmt in func.body:

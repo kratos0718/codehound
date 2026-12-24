@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _CREATORS = {"create_task", "ensure_future"}
 
@@ -26,7 +26,7 @@ class FloatingTask(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             # Only bare expression statements: `asyncio.create_task(...)` on its own line.
             if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
                 continue

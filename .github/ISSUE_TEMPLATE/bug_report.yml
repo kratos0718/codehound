@@ -1,0 +1,23 @@
+name: Bug or missed finding
+description: A crash, a wrong result, or a bug codehound should have caught
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code and command to reproduce it
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: codehound and Python versions
+    validations:
+      required: true

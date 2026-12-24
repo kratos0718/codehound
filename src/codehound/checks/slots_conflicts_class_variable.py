@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, literal_value, UNRESOLVED
+from codehound.core import Check, Finding, literal_value, UNRESOLVED, walk
 
 
 def _slot_names(value: ast.expr) -> list[str]:
@@ -75,7 +75,7 @@ class SlotsConflictsClassVariable(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef):
                 continue
             if _has_custom_metaclass(cls):

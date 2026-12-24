@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import ast
 
+import pytest
+
 from codehound.checks import get_checks
 from codehound.core import build_parents
 
@@ -72,6 +74,25 @@ def test_ch001_ignores_await_asyncio_sleep():
         "    await asyncio.sleep(1)\n"
     )
     assert _run(code, ["CH001"]) == []
+
+
+def test_ch001_ignores_blocking_call_in_lambda_handed_to_a_thread():
+    code = (
+        "import asyncio, requests\n"
+        "async def f(url):\n"
+        "    loop = asyncio.get_running_loop()\n"
+        "    return await loop.run_in_executor(None, lambda: requests.get(url))\n"
+    )
+    assert _run(code, ["CH001"]) == []
+
+
+def test_ch008_ignores_asyncio_run_in_lambda_handed_to_a_thread():
+    code = (
+        "import asyncio\n"
+        "async def f(coro):\n"
+        "    await asyncio.to_thread(lambda: asyncio.run(coro()))\n"
+    )
+    assert _run(code, ["CH008"]) == []
 
 
 # --- CH002 mutable-default-argument -----------------------------------------------
@@ -1092,6 +1113,10 @@ def test_ch017_flags_attribute_access():
 def test_ch017_ignores_correct_abc_import():
     code = "from collections.abc import Mapping\n"
     assert _run(code, ["CH017"]) == []
+
+
+def test_ch017_ignores_a_projects_own_collections_module():
+    assert len(_run("from .collections import Mapping\n", ["CH017"])) == 0
 
 
 def test_ch017_ignores_non_abc_collections_members():
@@ -4485,3 +4510,77 @@ def test_ch104_ignores_non_mutable_default():
     code = "from dataclasses import dataclass, field\n@dataclass\nclass Foo:\n    count: int = field(default=0)\n"
     assert _run(code, ["CH104"]) == []
 
+
+
+# --- CH001 through a synchronous SDK client ----------------------------------------
+
+_CREATE = "client.chat.completions.create(model='m', messages=[])"
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        # created at module level, under an alias, or straight from the package
+        f"from openai import OpenAI\nclient = OpenAI()\nasync def f():\n    return {_CREATE}\n",
+        f"from openai import OpenAI as O\nclient = O()\nasync def f():\n    return {_CREATE}\n",
+        f"import openai\nclient = openai.OpenAI()\nasync def f():\n    return {_CREATE}\n",
+        # created in the function itself, or in the one around it
+        f"async def f():\n    from groq import Groq\n    client = Groq()\n    return {_CREATE}\n",
+        "from openai import OpenAI\ndef make():\n    client = OpenAI()\n"
+        f"    async def f():\n        return {_CREATE}\n    return f\n",
+        # filled in lazily
+        "from openai import OpenAI\nclient = None\ndef init():\n    global client\n"
+        f"    client = OpenAI()\nasync def f():\n    return {_CREATE}\n",
+        # kept on self
+        "import anthropic\nclass A:\n    def __init__(self):\n"
+        "        self.llm = anthropic.Anthropic()\n    async def f(self):\n"
+        "        return self.llm.messages.create(model='m')\n",
+        # used without a name, or in a `with`
+        "from openai import OpenAI\nasync def f():\n    return OpenAI().responses.create()\n",
+        "import httpx\nasync def f(u):\n    with httpx.Client() as c:\n        return c.get(u)\n",
+        # module-level functions
+        "import httpx\nasync def f(u):\n    return httpx.get(u)\n",
+        "import ollama\nasync def f():\n    return ollama.chat(model='m')\n",
+        "import ollama\nasync def f():\n    return ollama.chat(model='m', stream=False)\n",
+        "from time import sleep\nasync def f():\n    sleep(1)\n",
+    ],
+)
+def test_ch001_flags_sync_sdk_call(code):
+    assert len(_run(code, ["CH001"])) == 1
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        # the async client, awaited or handed to gather()
+        "import asyncio\nfrom openai import AsyncOpenAI\nclient = AsyncOpenAI()\n"
+        f"async def f():\n    return await asyncio.gather({_CREATE})\n",
+        # not in an async function, or run in a thread
+        f"from openai import OpenAI\nclient = OpenAI()\ndef f():\n    return {_CREATE}\n",
+        "import asyncio\nfrom openai import OpenAI\nclient = OpenAI()\nasync def f():\n"
+        f"    return await asyncio.to_thread(lambda: {_CREATE})\n",
+        # could be either client
+        "from openai import OpenAI, AsyncOpenAI\n"
+        f"client = AsyncOpenAI() if X else OpenAI()\nasync def f():\n    return {_CREATE}\n",
+        "from openai import OpenAI, AsyncOpenAI\nclient = OpenAI()\nclient = AsyncOpenAI()\n"
+        f"async def f():\n    return {_CREATE}\n",
+        "from openai import OpenAI, AsyncOpenAI\nclass A:\n    def __init__(self, c=None):\n"
+        "        self.client = OpenAI()\n        self.client = c\n    async def f(self):\n"
+        f"        return self.{_CREATE}\n",
+        # a parameter hides the module-level client
+        f"from openai import OpenAI\nclient = OpenAI()\nasync def f(client):\n    return {_CREATE}\n",
+        # wrapped, so no longer known to be synchronous
+        "import instructor\nfrom openai import OpenAI\nclient = instructor.patch(OpenAI())\n"
+        f"async def f():\n    return {_CREATE}\n",
+        # same class name from somewhere else
+        f"from .fakes import OpenAI\nclient = OpenAI()\nasync def f():\n    return {_CREATE}\n",
+        # methods that don't do I/O, or only when iterated
+        "from openai import OpenAI\nclient = OpenAI()\nasync def f():\n"
+        "    client.with_options(timeout=1)\n    client.models.list()\n",
+        "import ollama\nasync def f():\n    return ollama.chat(model='m', stream=True)\n",
+        "import ollama\nclient = ollama.Client()\nasync def f(**kw):\n    return client.chat(**kw)\n",
+        "import httpx\nasync def f(httpx):\n    httpx.get('u')\n",
+    ],
+)
+def test_ch001_ignores_sdk_call_not_known_to_block(code):
+    assert _run(code, ["CH001"]) == []

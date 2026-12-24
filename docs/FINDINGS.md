@@ -1,9 +1,9 @@
 # Findings in the wild
 
-Eight of the one hundred `codehound` rules were distilled from a bug
+Eight of the 104 `codehound` rules were distilled from a bug
 found in a real, widely-used open-source project, with the fix submitted
 as a pull request. The rest (CH007-CH009, CH012-CH050, CH052-CH057,
-CH059-CH066, CH069-CH075, CH078-CH083, CH086-CH090, CH092-CH100) are
+CH059-CH066, CH069-CH075, CH078-CH083, CH086-CH090, CH092-CH104) are
 hardening rules verified through real false positives against a
 ~29-framework validation corpus instead of a found-and-merged bug - see
 "Notes on precision" below for why, and what that absence itself says.
@@ -42,6 +42,23 @@ it and why.
 | CH011 `lru-cache-on-method` | optuna | 12k+ | **Found by codehound itself:** `_FanovaTree`'s seven node-lookup methods are `@lru_cache(maxsize=None)` directly on the class - every tree built for a `get_param_importances()` call (one per random-forest estimator) stays reachable through the cache for the life of the process instead of being freed once the importances are computed | PR [optuna/optuna#6859](https://github.com/optuna/optuna/pull/6859) (closed; the maintainer preferred a simpler fix) — moved the caching to per-instance by wrapping the bound methods in `__init__`; regression test constructs a tree, drops the only reference, and asserts it's collected - verified to fail pre-fix and pass post-fix |
 | CH011 `lru-cache-on-method` | llama_index | 40k+ | **Found by codehound itself:** `VectaraIndex._get_corpus_key` is `@lru_cache(maxsize=None)` on the class - every index that calls it (insert/query/delete/update all do) leaks forever, which also means `VectaraIndex.__del__` (written specifically to close `self._session`) never runs, so the HTTP session leaks too | PR [run-llama/llama_index#23089](https://github.com/run-llama/llama_index/pull/23089) (open) — same per-instance-caching fix; regression test constructs an index with dummy credentials, calls the cached method, drops the reference, and asserts collection - verified to fail pre-fix and pass post-fix |
 | CH011 `lru-cache-on-method` | litellm | 30k+ | **Found by codehound itself:** `Router._cached_get_model_group_info` is `@lru_cache` on the class - every `Router` that's served a request through it (`set_response_headers` calls it on every one) leaks forever. Proved this is a real, independent bug and not a "you forgot to clean up" issue: the leak survives even after correctly calling `Router.discard()`, the class's own documented cleanup method | PR [BerriAI/litellm#41582](https://github.com/BerriAI/litellm/pull/41582) (closed; the maintainers fixed the leak in #49513) — same per-instance-caching fix, matching a sibling method (`cached_deployment_model_info`) that already used the correct pattern; regression test constructs a Router, calls the cached method, calls `discard()`, drops the reference, and asserts collection - verified to fail pre-fix and pass post-fix; as a side effect also fixes `cache_clear()` bleeding across every Router in the process instead of just the one being invalidated |
+
+## CH001 and SDK clients (1.18.0)
+
+Running the extended CH001 over 13 projects, example folders included,
+changed two results:
+
+- **Fixed false positive, gpt-researcher:** `modelslab_image_generator.py`
+  passes `lambda: requests.post(...)` to another thread. That is the fix
+  CH001 recommends, but the check looked straight through the lambda.
+- **New hit, awesome-llm-apps:** `mixture-of-agents.py` calls a synchronous
+  `Together` client inside an `async def`. The match is correct, but the
+  impact is negligible: it's a Streamlit script, and its parallel requests
+  have already finished by then.
+
+While building it, `ollama.chat(stream=True)` turned out to return a
+generator without sending anything, so streaming calls to ollama aren't
+flagged. The other SDKs send the request before returning the stream.
 
 ## Notes on precision
 

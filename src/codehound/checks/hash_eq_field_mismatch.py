@@ -63,7 +63,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _property_names(cls: ast.ClassDef) -> set[str]:
@@ -253,7 +253,7 @@ class HashEqFieldMismatch(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef):
                 continue
             hash_method = next((s for s in cls.body if isinstance(s, ast.FunctionDef) and s.name == "__hash__"), None)

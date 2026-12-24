@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _MUTATING_METHODS = {"append", "extend", "update", "add", "insert", "remove", "pop", "clear", "discard"}
 
@@ -83,7 +83,7 @@ class MutableClassAttribute(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef):
                 continue
             for name, stmt in _class_level_mutable_attrs(cls).items():

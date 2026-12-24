@@ -47,14 +47,14 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _CACHE_DECORATOR_NAMES = {"lru_cache", "cache"}
 
 
 def _imported_cache_names(tree: ast.AST) -> set[str]:
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module == "functools":
             for alias in node.names:
                 if alias.name in _CACHE_DECORATOR_NAMES:
@@ -148,7 +148,7 @@ class LruCacheOnMethod(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         trusted_bare_names = _imported_cache_names(tree)
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             parent = parents.get(id(node))

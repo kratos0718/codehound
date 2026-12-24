@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _CONTEXTMANAGER_NAMES = {"contextmanager", "asynccontextmanager"}
 
@@ -60,7 +60,7 @@ def _decorator_names(func: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
 
 def _imported_bare_contextmanager_names(tree: ast.AST) -> set[str]:
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module == "contextlib":
             for alias in node.names:
                 if alias.name in _CONTEXTMANAGER_NAMES:
@@ -105,7 +105,7 @@ class ContextmanagerYieldUnprotected(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         bare_names = _imported_bare_contextmanager_names(tree)
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             if not _is_contextmanager_function(node, bare_names):

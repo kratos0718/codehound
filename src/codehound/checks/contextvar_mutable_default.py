@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _MUTATING_METHODS = {"append", "extend", "insert", "remove", "pop", "clear", "update", "add", "discard", "popitem"}
 
@@ -57,7 +57,7 @@ def _is_get_call_on(node: ast.expr, name: str) -> bool:
 
 
 def _has_unsafe_direct_mutation(tree: ast.AST, name: str) -> bool:
-    for node in ast.walk(tree):
+    for node in walk(tree):
         # name.get().mutating_method(...)
         if (
             isinstance(node, ast.Call)
@@ -79,7 +79,7 @@ class ContextvarMutableDefault(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not _is_contextvar_call(node):
                 continue
             default = next((kw.value for kw in node.keywords if kw.arg == "default"), None)

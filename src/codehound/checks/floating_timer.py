@@ -40,11 +40,11 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function
+from codehound.core import Check, Finding, enclosing_function, walk
 
 
 def _imports_timer_from_threading(tree: ast.AST) -> bool:
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module == "threading":
             if any(alias.name == "Timer" for alias in node.names):
                 return True
@@ -79,7 +79,7 @@ class FloatingTimer(Check):
         trust_bare_name = _imports_timer_from_threading(tree)
 
         # Chained: threading.Timer(...).start() with no assignment at all.
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
                 continue
             call = node.value
@@ -105,7 +105,7 @@ class FloatingTimer(Check):
             )
 
         # Assigned: t = threading.Timer(...); ... t.start() ... [no t.cancel()]
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Assign) or not _is_timer_call(node.value, trust_bare_name):
                 continue
             if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):

@@ -26,11 +26,11 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _imports_bare_suppress(tree: ast.AST) -> bool:
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module == "contextlib":
             for alias in node.names:
                 if alias.name == "suppress":
@@ -57,7 +57,7 @@ class SuppressEmpty(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         bare_suppress_trusted = _imports_bare_suppress(tree)
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.With, ast.AsyncWith)):
                 continue
             for item in node.items:

@@ -54,7 +54,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _IDENTITY_ATTRS = {"__name__", "__doc__", "__module__", "__qualname__", "__wrapped__"}
 
@@ -170,7 +170,7 @@ class DecoratorMissingFunctoolsWraps(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for outer in ast.walk(tree):
+        for outer in walk(tree):
             if not isinstance(outer, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             params = [a.arg for a in outer.args.args]

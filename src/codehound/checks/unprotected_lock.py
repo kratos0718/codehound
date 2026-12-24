@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function, inside_with_statement
+from codehound.core import Check, Finding, enclosing_function, inside_with_statement, walk
 
 
 def _lock_receiver_name(call: ast.expr, attr: str) -> str | None:
@@ -48,7 +48,7 @@ class UnprotectedLockAcquire(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
 
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Expr):
                 continue
             call = _call_from_maybe_await(node.value)

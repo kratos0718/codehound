@@ -51,7 +51,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_function
+from codehound.core import Check, Finding, enclosing_function, walk
 
 
 def _variadic_param_names(func: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[str | None, str | None]:
@@ -81,7 +81,7 @@ class ForwardedWithoutUnpacking(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for call in ast.walk(tree):
+        for call in walk(tree):
             if not isinstance(call, ast.Call):
                 continue
             if not _call_has_other_unpacking(call):

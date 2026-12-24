@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _slots_literal_names(cls: ast.ClassDef) -> list[str] | None:
@@ -122,7 +122,7 @@ class SlotsBlocksDict(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef):
                 continue
             if not _has_only_object_or_no_base(cls):

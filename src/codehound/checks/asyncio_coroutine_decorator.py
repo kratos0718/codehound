@@ -17,11 +17,11 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _imports_coroutine_from_asyncio(tree: ast.AST) -> bool:
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module == "asyncio":
             if any(alias.name == "coroutine" for alias in node.names):
                 return True
@@ -45,7 +45,7 @@ class AsyncioCoroutineDecorator(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         trust_bare_name = _imports_coroutine_from_asyncio(tree)
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             for dec in node.decorator_list:

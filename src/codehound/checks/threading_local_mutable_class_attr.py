@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_threading_local_base(base: ast.expr) -> bool:
@@ -39,7 +39,7 @@ class ThreadingLocalMutableClassAttr(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for cls in ast.walk(tree):
+        for cls in walk(tree):
             if not isinstance(cls, ast.ClassDef) or not any(_is_threading_local_base(b) for b in cls.bases):
                 continue
             for stmt in cls.body:

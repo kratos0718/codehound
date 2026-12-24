@@ -76,7 +76,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 _PURE_BUILTINS = {
     "all",
@@ -150,7 +150,7 @@ def _collect_shadowed_names(tree: ast.AST) -> set[str]:
     "pure builtin" can't be trusted as the real builtin if the name is
     rebound anywhere in the file."""
     names: set[str] = set()
-    for node in ast.walk(tree):
+    for node in walk(tree):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
             names.add(node.id)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -172,7 +172,7 @@ class UselessExpressionStatement(Check):
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
         shadowed_names = _collect_shadowed_names(tree)
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Expr) or not _is_useless_value(node.value, shadowed_names):
                 continue
             enclosing = parents.get(id(node))

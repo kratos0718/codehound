@@ -35,7 +35,9 @@ src/codehound/
 │                    #   sequential + parallel scan orchestration
 ├── cli.py           # `scan` / `list`, text|json|csv|sarif output, exit codes
 ├── config.py        # [tool.codehound] in pyproject.toml (select/exclude/paths)
-├── fixes.py          # --fix: CH017 always, CH004 only inside async def
+├── sync_clients.py   # traces SDK clients to where they're created (CH001)
+├── baseline.py       # --baseline / --write-baseline
+├── fixes.py          # --fix: CH017, and CH004 only inside async def
 ├── sarif.py         # SARIF 2.1.0 serialization for GitHub Code Scanning
 ├── terminal.py      # colored text output (TTY-aware, respects NO_COLOR)
 ├── checks/
@@ -177,7 +179,7 @@ does a single pass and records `id(child) -> parent`:
 ```python
 def build_parents(tree):
     parents = {}
-    for parent in ast.walk(tree):
+    for parent in walk(tree):
         for child in ast.iter_child_nodes(parent):
             parents[id(child)] = parent
     return parents
@@ -204,19 +206,48 @@ of by node identity or naive `(type, value)` pairs.
 1. `iter_python_files(root)` walks the tree, skipping vendored / generated /
    test / example directories (`DEFAULT_SKIP_DIRS`) — those deliberately contain
    "bad" code and would drown real findings.
-2. `scan_file(path, checks)` reads the file, `ast.parse`s it (a `SyntaxError`
-   yields zero findings rather than crashing the run), builds the parent map
-   once, runs every check, then strips any finding whose line carries a
-   matching `# noqa` (see below).
+2. `scan_file(path, checks)` reads the file (honouring a BOM or coding
+   cookie), `ast.parse`s it, builds the parent map once, runs
+   every check, then strips any finding whose line carries a matching
+   `# noqa` (see below).
 3. `scan_files(paths, checks)` runs `scan_file` across an already-expanded
    file list, in parallel once there are enough of them (see below), then
    sorts by `(path, line, col, code)` so output is deterministic - important
-   for diffing in CI. `scan_path(root, checks)` is `scan_files` plus the
-   `iter_python_files` walk, kept as a convenience for a single root.
+   for diffing in CI. A file that can't be read or parsed yields no findings
+   rather than crashing the run, and is added to the optional `skipped` list,
+   which the CLI prints to stderr. `scan_path(root, checks)` is `scan_files`
+   plus the `iter_python_files` walk, kept as a convenience for a single root.
 4. The CLI expands every root path argument through `iter_python_files`
    itself and calls `scan_files` exactly once for the whole invocation -
    not once per root - so a pre-commit call with many individual file
    arguments doesn't spin up a separate process pool per file.
+
+## One walk per file
+
+Almost every check starts by visiting the whole module. `core.walk(tree)`
+returns `list(ast.walk(tree))` and keeps it on the tree, so the traversal
+happens once rather than once per check. Use it for the module, and plain
+`ast.walk` for a smaller subtree.
+
+## Following SDK clients
+
+`client.chat.completions.create()` looks the same on a synchronous and an
+asynchronous client, so CH001 asks `sync_clients.SyncClients` where `client`
+came from. It resolves imports and aliases, then looks up every assignment
+to the name in the innermost scope that binds it (or every `self.<name>`
+in the class). It answers only if all of them create the same known
+synchronous client. A parameter, a conditional expression or a wrapper
+function makes the answer "don't know", and nothing is reported.
+
+The method lists in that file hold only calls that do network I/O before
+returning: ones that are coroutines on the SDK's async client.
+
+## Baselines
+
+`baseline.py` identifies a finding by file, check code and the text of its
+source line, with a count for identical ones. Line numbers and messages
+are left out because both change without the bug changing. Paths are stored
+relative to the baseline file, so it works from any directory.
 
 ## Inline suppression (`# noqa`)
 
@@ -248,7 +279,8 @@ matching CLI flag wasn't passed - explicit flags always win.
 ## `--fix`
 
 `fixes.py` deliberately covers exactly two checks - CH017 (`collections.
-<ABC>` → `collections.abc.<ABC>`, a pure rename, always safe) and CH004
+<ABC>` → `collections.abc.<ABC>`, a pure rename, skipped when the same
+import also names something that isn't an ABC) and CH004
 (`asyncio.get_event_loop()` → `asyncio.get_running_loop()`, but only when
 `enclosing_function` resolves to an `AsyncFunctionDef` - outside one,
 `get_running_loop()` raises where `get_event_loop()` wouldn't, so that
@@ -259,9 +291,9 @@ import that may or may not already be in scope - guessing wrong there
 just reporting the finding.
 
 Edits are computed as `(start_line, start_col, end_line, end_col,
-replacement)` from the same `lineno`/`col_offset`/`end_lineno`/
+check_code)` from the same `lineno`/`col_offset`/`end_lineno`/
 `end_col_offset` fields the checks themselves already read, converted to
-absolute string offsets and applied in a single pass sorted in *reverse*
+absolute byte offsets and applied in a single pass sorted in *reverse*
 start-offset order - so an earlier edit in the file is never shifted by a
 later one changing the string's length ahead of it. `cli._apply_fixes`
 runs this over every matched file, writes back only the ones that
@@ -269,11 +301,10 @@ actually changed, then the normal scan runs afterward against the
 now-fixed source, so `--fix`'s reported remaining findings reflect
 reality rather than double-counting what was just rewritten.
 
-One documented limitation, inherited from `ast` itself rather than
-introduced here: `col_offset` counts UTF-8 *bytes*, not characters, so an
-edit on a line with multi-byte characters before the edit point could
-land a column off. This doesn't affect the overwhelmingly common case of
-ASCII source before the edit site.
+The edits are applied to the source's UTF-8 bytes, not the `str`, because
+`ast`'s `col_offset` counts bytes. The file is then written back in its
+original encoding with its line endings untouched. Only checks picked by
+`--select` are rewritten, and a matching `# noqa` protects its line.
 
 ## Parallel scanning
 
@@ -504,7 +535,8 @@ always did - that's how `pre-commit` invokes a hook (one call, every
 changed file as a separate argument). It exits **non-zero when findings
 exist** (unless `--exit-zero`), so it drops into CI as a gate: `run:
 codehound scan src`. `codehound list` prints the rule catalog from the
-registry — the single source of truth.
+registry — the single source of truth. `codehound explain <check>` prints
+a check module's docstring.
 
 Three integration points ship at the repo root, each a thin wrapper around
 this same CLI - none of them duplicate its logic:
@@ -527,6 +559,7 @@ To add a rule:
 1. Create `checks/my_rule.py` with a `Check` subclass and a `run` method.
 2. Add it to `ALL_CHECKS` in `checks/__init__.py`.
 3. Add paired tests (flagged / not-flagged) to `tests/test_checks.py`.
+4. Add a row to `docs/CHECKS.md`.
 
 No other wiring — the CLI, selection, and output handle it automatically.
 
@@ -539,10 +572,10 @@ that's a feature, not a gap to close.
 
 `tests/test_checks.py` parses small inline snippets and asserts finding
 counts, one file per check family. `tests/test_noqa.py`,
-`tests/test_config.py`, `tests/test_fixes.py`, and
+`tests/test_config.py`, `tests/test_fixes.py`, `tests/test_cli.py`, and
 `tests/test_parallel_scan.py` cover the engine-level features - inline
 suppression, project config, autofix, and parallel-vs-sequential
 correctness - the same way, plus `tests/test_output_formats.py` for
-SARIF/colored-text serialization. Tests run on Python 3.9 / 3.11 / 3.12
+SARIF/colored-text serialization. Tests run on Python 3.9 and 3.11-3.15
 in GitHub Actions, plus a self-scan (`codehound scan src`) so the tool
 is held to its own standard.

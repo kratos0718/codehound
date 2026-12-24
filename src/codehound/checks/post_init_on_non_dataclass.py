@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_dataclass_like_decorator(dec: ast.expr) -> bool:
@@ -76,7 +76,7 @@ class PostInitOnNonDataclass(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        all_classes = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
+        all_classes = [n for n in walk(tree) if isinstance(n, ast.ClassDef)]
         for cls in all_classes:
             if cls.decorator_list or cls.bases:
                 continue

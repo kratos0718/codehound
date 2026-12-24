@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 def _is_wraps_decorator(dec: ast.expr) -> bool:
@@ -70,7 +70,7 @@ class DecoratorMissingReturn(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for outer in ast.walk(tree):
+        for outer in walk(tree):
             if not isinstance(outer, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             inners = _find_wrapped_inners(outer)

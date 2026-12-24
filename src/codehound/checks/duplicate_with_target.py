@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding
+from codehound.core import Check, Finding, walk
 
 
 class DuplicateWithTarget(Check):
@@ -27,7 +27,7 @@ class DuplicateWithTarget(Check):
 
     def run(self, tree: ast.AST, parents: dict, path: str) -> list[Finding]:
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, (ast.With, ast.AsyncWith)):
                 continue
             seen: dict[str, ast.withitem] = {}

@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import ast
 
-from codehound.core import Check, Finding, enclosing_class, enclosing_function
+from codehound.core import Check, Finding, enclosing_class, enclosing_function, walk
 
 # Decorators known to leave "calling this returns a coroutine" intact. Any
 # other decorator can replace the call's return value entirely - textual's
@@ -65,7 +65,7 @@ class UnawaitedCoroutineCall(Check):
         module_level_async: set[str] = set()
         class_async_methods: dict[int, set[str]] = {}
 
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.AsyncFunctionDef):
                 continue
             if not all(_decorator_name(d) in _TRANSPARENT_DECORATORS for d in node.decorator_list):
@@ -80,7 +80,7 @@ class UnawaitedCoroutineCall(Check):
             return []
 
         findings: list[Finding] = []
-        for node in ast.walk(tree):
+        for node in walk(tree):
             if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
                 continue
             call = node.value
